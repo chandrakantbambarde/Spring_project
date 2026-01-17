@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Resume Shortlisting System</title>
+    <style>
+       
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #f5f7fa; min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; }
+        .container { width: 100%; max-width: 500px; background: white; border-radius: 10px; box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #4a6fa5, #3a5985); color: white; padding: 25px; text-align: center; }
+        .form-container { padding: 30px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; color: #333; font-weight: 600; }
+        input[type="text"], input[type="email"] { width: 100%; padding: 12px 15px; border: 1px solid #ddd; border-radius: 5px; font-size: 16px; }
+        .file-input-container { border: 2px dashed #ccc; border-radius: 5px; padding: 20px; text-align: center; cursor: pointer; }
+        .file-input-container:hover { border-color: #4a6fa5; }
+        .submit-btn { width: 100%; padding: 15px; background: linear-gradient(135deg, #4a6fa5, #3a5985); color: white; border: none; border-radius: 5px; font-size: 16px; font-weight: 600; cursor: pointer; }
+        .result-container { margin-top: 25px; padding: 20px; background: #f8f9fa; border-radius: 5px; display: none; }
+        .score { font-size: 32px; font-weight: 700; color: #4a6fa5; text-align: center; margin: 15px 0; }
+        .loading { text-align: center; padding: 20px; display: none; }
+        .spinner { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #4a6fa5; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 15px; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        /* Mobile responsive */
+        @media (max-width: 600px) { .container { max-width: 100%; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Resume Shortlisting System</h2>
+            <p>Upload your resume for compatibility analysis</p>
+        </div>
+        
+        <div class="form-container">
+            <form id="resumeForm">
+                <div class="form-group">
+                    <label for="name">Name</label>
+                    <input type="text" id="name" name="name" placeholder="Enter your full name" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" placeholder="Enter your email address" required>
+                </div>
+                
+                <div class="form-group">
+                    <label for="file">Resume</label>
+                    <div class="file-input-container">
+                        <label class="file-label" for="file">
+                            <i>📄</i>
+                            <span>Click to upload resume</span>
+                            <div style="margin-top:5px; font-size:12px; color:gray" id="fileName">No file selected</div>
+                        </label>
+                        <input type="file" id="file" name="file" accept=".pdf,.doc,.docx,.txt" style="display:none" required>
+                    </div>
+                </div>
+                
+                <button type="submit" class="submit-btn" id="submitBtn">
+                    <span>Upload & Check Score</span>
+                </button>
+            </form>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Processing...</p>
+            </div>
+            
+            <div class="result-container" id="resultContainer">
+                <div style="font-weight:bold">Analysis Result</div>
+                <div class="score" id="score">0%</div>
+                <p id="resultMessage">Result here.</p>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const fileInput = document.getElementById('file');
+            const fileName = document.getElementById('fileName');
+            const resumeForm = document.getElementById('resumeForm');
+            const loading = document.getElementById('loading');
+            const resultContainer = document.getElementById('resultContainer');
+            const scoreElement = document.getElementById('score');
+            const resultMessage = document.getElementById('resultMessage');
+            const submitBtn = document.getElementById('submitBtn');
+            
+            fileInput.addEventListener('change', function() {
+                if (fileInput.files.length > 0) fileName.textContent = fileInput.files[0].name;
+                else fileName.textContent = 'No file selected';
+            });
+            
+            resumeForm.addEventListener('submit', function(e) {
+                e.preventDefault(); // Stop page reload
+                
+                loading.style.display = 'block';
+                resultContainer.style.display = 'none';
+                submitBtn.disabled = true;
+                
+                const formData = new FormData(resumeForm);
+                 
+              fetch('http://localhost:8082/api/upload',  {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json()) // Expecting JSON now!
+                .then(data => {
+                    loading.style.display = 'none';
+                    submitBtn.disabled = false;
+                    resultContainer.style.display = 'block';
+                    
+                    if (data.score !== undefined) {
+                        scoreElement.textContent = data.score + '%';
+                        if (data.score >= 80) {
+                            resultMessage.textContent = 'Excellent! Great match.';
+                            resultMessage.style.color = 'green';
+                        } else if (data.score >= 50) {
+                            resultMessage.textContent = 'Good match! Meets most requirements.';
+                            resultMessage.style.color = 'orange';
+                        } else {
+                            resultMessage.textContent = 'Low match. Consider updating resume.';
+                            resultMessage.style.color = 'red';
+                        }
+                    } else {
+                        scoreElement.textContent = 'Error';
+                        resultMessage.textContent = 'Something went wrong.';
+                    }
+                })
+                .catch(error => {
+                    loading.style.display = 'none';
+                    submitBtn.disabled = false;
+                    resultContainer.style.display = 'block';
+                    scoreElement.textContent = 'Error';
+                    resultMessage.textContent = 'Server Error. Check Console.';
+                    console.error('Error:', error);
+                });
+            });
+        });
+    </script>
+</body>
+</html>
